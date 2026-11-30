@@ -2,8 +2,8 @@ name: Keep Supabase Alive
 
 on:
   schedule:
-    # Se ejecuta a las 12:00 UTC cada 5 días
-    - cron: '0 12 */5 * *'
+    # Se ejecuta a las 12:00 UTC cada 2 días para tener margen ante cualquier falla de red
+    - cron: '0 12 */2 * *'
   workflow_dispatch: # Permite ejecutar la acción manualmente desde GitHub
 
 jobs:
@@ -27,10 +27,10 @@ jobs:
           CLEAN_URL="${SUPABASE_URL%/}"
 
           echo "Haciendo petición GET a Supabase..."
-          HTTP_STATUS=$(curl -s -o response.txt -w "%{http_code}" \
+          HTTP_STATUS=$(curl -s -S --retry 3 --retry-delay 5 --retry-all-errors -o response.txt -w "%{http_code}" \
             -H "apikey: $SUPABASE_KEY" \
             -H "Authorization: Bearer $SUPABASE_KEY" \
-            "$CLEAN_URL/rest/v1/cursos?select=id&limit=1")
+            "$CLEAN_URL/rest/v1/cursos?select=id&limit=1" || true)
 
           echo "HTTP Status: $HTTP_STATUS"
           cat response.txt
@@ -39,7 +39,7 @@ jobs:
           if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 500 ]; then
             echo "Petición exitosa a Supabase. Base de datos activa."
           else
-            echo "::error::Supabase devolvió código de error $HTTP_STATUS"
+            echo "::error::Supabase no respondió correctamente (HTTP Status: $HTTP_STATUS)."
             exit 1
           fi
 
